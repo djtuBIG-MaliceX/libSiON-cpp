@@ -198,6 +198,27 @@ async function songdataFromB64(s) {
 	return new TextDecoder('utf-8', { fatal: true }).decode(buf);
 }
 
+// Writes the songdata payload into the URL hash (#songdata=<b64>). The
+// fragment stays client-side: no server request-line limits at any song size.
+// Other query params (?rate= etc.) survive; a legacy ?songdata= param is
+// removed so it cannot shadow the fresh hash on reload.
+function setSongdataUrl(b64) {
+	const url = new URL(window.location.href);
+	url.searchParams.delete('songdata');
+	const qs = url.searchParams.toString();
+	history.replaceState(null, '', url.pathname + (qs ? '?' + qs : '') + '#songdata=' + encodeURIComponent(b64));
+}
+
+// Reads songdata from the URL: legacy ?songdata= query first, then #songdata=.
+function getSongdataParam() {
+	const url = new URL(window.location.href);
+	let s = url.searchParams.get('songdata');
+	if (s == null) {
+		s = new URLSearchParams(url.hash.slice(1)).get('songdata');
+	}
+	return s;
+}
+
 async function play(mml) {
 	lastMML = mml;
 	sessionStorage.setItem('songdata', mml);
@@ -234,10 +255,12 @@ window.onload = async () => {
 	document.querySelector('#mml_form').addEventListener('submit', async (e) => {
 		e.preventDefault();
 		const data = textarea.value;
-		// Whichever encoding is smaller travels in the URL: plain base64 for
-		// short songs, gzip+base64 once compression wins (big MML files would
-		// otherwise overflow what the address bar and link sharing handle).
-		history.replaceState(null, '', location.pathname + '?songdata=' + encodeURIComponent(await songdataToB64(data)));
+		// The payload travels in the URL hash (#songdata=...), never as a query
+		// parameter: fragments are not sent to the server, so there is no
+		// request-line limit (nginx 414s queries over ~8k regardless of song
+		// size) and any-size songs stay copyable/shareable. Encoding: whichever
+		// of plain base64 / gzip+base64 is smaller.
+		setSongdataUrl(await songdataToB64(data));
 		play(data);
 	});
 	document.querySelector('#stop_btn').addEventListener('click', stop);
@@ -245,9 +268,10 @@ window.onload = async () => {
 		engine.setVolume(parseFloat(e.target.value));
 	});
 
-	// Original ?songdata=<base64> convention (spaces travel as '+' in query
-	// strings); gzip+base64 payloads ("H4s..." prefix) are accepted too.
-	let s = new URL(window.location.href).searchParams.get('songdata');
+	// Legacy ?songdata=<base64> queries and current #songdata=<b64> hashes are
+	// both accepted (spaces travel as '+' in query strings); gzip+base64
+	// payloads ("H4s..." prefix) are auto-detected.
+	let s = getSongdataParam();
 	if (s != null) {
 		if (s.length > 0) {
 			s = s.replaceAll(' ', '+');

@@ -161,9 +161,20 @@ Full dev configure: `cmake -S . -B build -DLIBSION_BUILD_TESTS=ON -DLIBSION_BUIL
   ~5-10x: 707KB song → 106KB URL, 173KB → 22KB query). Decode auto-detects the "H4s"
   prefix (base64 of gzip magic 1f 8b 08 — self-describing, no marker) →
   DecompressionStream; legacy plain b64 links (incl. Latin-1 fallback) unaffected.
-  DEPLOYMENT CAVEAT: the URL still rides the request line — python http.server 414s
-  above ~64KB, nginx/apache default ≈8k header limits; multi-MB songs need a server with
-  larger limits (or the sessionStorage fallback path). b64encodeBytes chunks at 8KB.
+  (Request-line deployment caveat — SUPERSEDED by the hash-fragment follow-up
+  below.) b64encodeBytes chunks at 8KB.
+- FOLLOW-UP (user report, same day): gzip alone did NOT fix usability on the deployed
+  demo — codingchords.com/junk/sion-mml-web is behind nginx and was probed live:
+  queries >~8k → HTTP 414 (6KB ok, 12KB rejected), so any song >~6KB base64 was
+  unopenable regardless of compression (user's ~100KB gz URL 414s on open). FIX:
+  songdata now travels in the URL HASH (#songdata=<b64>; setSongdataUrl/
+  getSongdataParam in index.html) — fragments are never sent to the server, so
+  request lines stay ~15 chars at ANY song size (e2e-verified). Legacy ?songdata=
+  queries still READ (compat, subject to server limits); submit preserves other query
+  params (?rate=) and deletes a stale ?songdata so it cannot shadow the fresh hash.
+  e2e ALL PASS: legacy gzip query decode, submit→hash (search=""), hash-URL reload
+  decodes + plays the 707KB song, mid-stream restart status. REDEPLOY staged assets
+  (index.html/sion_engine.js/sion_wasm.*) after this change.
 - index.html had ONE stray CP1252 em-dash byte (0x97) in a utf-8-declared file (rendered
   U+FFFD); now proper UTF-8.
 - VERIFIED: node test_node.js PASS; ctest 4/4; puppeteer-core e2e on the real page:
