@@ -296,8 +296,8 @@ window.onload = async () => {
 // stack), live-pitch marker (bend/portamento), sweep-target outline, and
 // bend/pan/volume meters. Pure read of the driver state - no audio impact.
 (() => {
-	const NOTE_LO = 24; // C1; pitch indices /64 are MML note numbers (c = 60)
-	const NOTE_HI = 107; // B7
+	const NOTE_LO = 0; // MML note numbers run 0..127 (parser clamps), so every
+	const NOTE_HI = 127; // octave the `o` command accepts (0..9) is visible
 	const ROW_H = 21;
 	const HEAD_H = 15;
 
@@ -391,7 +391,7 @@ window.onload = async () => {
 		if (count > 0) {
 			for (let n = NOTE_LO; n <= NOTE_HI; n += 12) {
 				const x = X_STRIP + whiteIdx[n - NOTE_LO] * whiteW;
-				ctx.fillText('C' + (Math.floor(n / 12) - 1), x + 2, HEAD_H / 2);
+				ctx.fillText('C' + Math.floor(n / 12), x + 2, HEAD_H / 2); // MML octave numbering
 			}
 			ctx.fillStyle = '#888';
 			ctx.textAlign = 'center';

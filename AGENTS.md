@@ -177,6 +177,16 @@ Full dev configure: `cmake -S . -B build -DLIBSION_BUILD_TESTS=ON -DLIBSION_BUIL
   (index.html/sion_engine.js/sion_wasm.*) after this change.
 - index.html had ONE stray CP1252 em-dash byte (0x97) in a utf-8-declared file (rendered
   U+FFFD); now proper UTF-8.
+- VISUALIZER RANGE FIX (user report, same day): the channel keyboard only drew
+  C1..B7 (NOTE_LO=24/NOTE_HI=107) — o0 and o8/o9 notes were skipped entirely
+  (note fill AND sweep outlines filter on the range). MML note numbers are
+  clamped to 0..127 by the parser (_op_note in mml_parser.cpp), so NOTE_LO=0 /
+  NOTE_HI=127 now covers every octave `o` can produce; header labels switched
+  from MIDI names to MML octave numbers (C0..C9 = floor(n/12)). Tradeoff: 75
+  white keys instead of 56 → ~2.5px/key at the 480px min width (comfortable
+  when wider). VERIFIED: e2e case E — o0c/o9g hash-URL autoplay, strip pixel
+  probe + PNG scan (lit clusters exactly at the geometric key positions for
+  notes 0 and 115), telemetry pitches 0/115; full suite 13/13 ALL PASS.
 - VERIFIED: node test_node.js PASS; ctest 4/4; puppeteer-core e2e on the real page:
   gzip-URL 707KB song decodes + reaches Playing with ZERO console errors while
   captureChannels runs every frame; legacy plain URL plays; submit writes the gzip URL;
