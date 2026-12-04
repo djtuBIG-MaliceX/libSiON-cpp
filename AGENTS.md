@@ -125,9 +125,60 @@ string, regex, audio, callable, random, time + likely/unlikely macros + `using :
   SinglyLinkedList<int/double>::initialize_pool/finalize_pool (+ SiOPMChannelFM::finalize_pool).
   Smoke test currently calls initialize_pool by hand.)
 
-## Status: Phases 1-4 COMPLETE incl. goldens + Godot glue removed. ctest 4/4 green. Web channel visualizer DONE (session 10).
+## Status: Phases 1-4 COMPLETE incl. goldens + Godot glue removed. ctest 4/4 green. Web visualizer DONE (session 10). Big-MML web fix + gzip songdata DONE (session 11).
 Build: 0 errors/warnings. `ctest --test-dir build -C Debug` → 4/4 Passed (~7s).
 Full dev configure: `cmake -S . -B build -DLIBSION_BUILD_TESTS=ON -DLIBSION_BUILD_CLI=ON`.
+
+### DONE — session 11 (big-MML web crash fix + gzip songdata URLs)
+- USER SYMPTOM: browser F12 "Uncaught RuntimeError: memory access out of bounds" in
+  SiONEngine.captureChannels on large MML (test files: 173KB Jack Bros VB rip,
+  crystal_oscillator.sionmml 698KB). Reproduced deterministically in node: ANY MML over
+  ~60KB trapped (default wasm STACK_SIZE=64KB). TWO independent root causes:
+- ROOT CAUSE 1 (compat regression — the memory bomb): RegExMatch::_subject was a plain
+  std::string deep-copied PER MATCH. Godot's String is refcount-shared so upstream paid
+  nothing; compat copied the WHOLE song per token match: jackbros ≈60k matches × 177KB →
+  peak_live 10.5GB measured natively (wasm blew emscripten's default MAXIMUM_MEMORY=2GB
+  cap → bad_alloc abort; native crawled — crystal >300s inside play()). FIX
+  (src/compat/sion_regex.{h,cpp}): `_subject` = shared_ptr<const std::string>, ONE copy
+  per search()/search_all() call, refcount-bump per match; get_string null-guards. After:
+  jackbros peak_live 16MB / total 74MB; wasm heap 17MB (jackbros) / 62MB (crystal);
+  play ≈1.3s native, ≈2.7s wasm. ctest 4/4 unchanged (goldens byte-identical). LESSON:
+  any Godot String copied per-item in compat is a quadratic bomb when items ≫ item size.
+- ROOT CAUSE 2 (glue): sion_engine.js used cwrap('sion_web_play','number',['string']) →
+  Emscripten stringToUTF8OnStack stackAllocs the ENTIRE song on the wasm stack (64KB
+  default; _emscripten_stack_alloc has NO overflow check — silent smash, assertions off)
+  → >~60KB songs smashed stack/heap → OOB traps surfacing wherever wasm was next entered
+  (user's trace: captureChannels from the rAF viz loop). FIX: engine play() copies MML
+  through the WASM heap (_malloc / HEAPU8.set + NUL / ccall 'number' / _free in finally);
+  web/CMakeLists.txt exports _malloc,_free,HEAPU8 and adds -sSTACK_SIZE=1048576
+  (compile-recursion headroom). Any song size works now.
+- COSMETIC FIX (found via e2e): starting a new song while the previous still streamed
+  produced no true→false→true transition, so onStreamingChanged never fired and the status
+  stuck on "Compiling...". engine.play() now announces streaming right after ccall (the
+  page's error display still wins — applied after play() returns).
+- FEATURE (user request): gzip+base64 songdata URLs. index.html songdataToB64 picks
+  whichever of plain/gzip base64 is SMALLER (CompressionStream('gzip'); MML compresses
+  ~5-10x: 707KB song → 106KB URL, 173KB → 22KB query). Decode auto-detects the "H4s"
+  prefix (base64 of gzip magic 1f 8b 08 — self-describing, no marker) →
+  DecompressionStream; legacy plain b64 links (incl. Latin-1 fallback) unaffected.
+  DEPLOYMENT CAVEAT: the URL still rides the request line — python http.server 414s
+  above ~64KB, nginx/apache default ≈8k header limits; multi-MB songs need a server with
+  larger limits (or the sessionStorage fallback path). b64encodeBytes chunks at 8KB.
+- index.html had ONE stray CP1252 em-dash byte (0x97) in a utf-8-declared file (rendered
+  U+FFFD); now proper UTF-8.
+- VERIFIED: node test_node.js PASS; ctest 4/4; puppeteer-core e2e on the real page:
+  gzip-URL 707KB song decodes + reaches Playing with ZERO console errors while
+  captureChannels runs every frame; legacy plain URL plays; submit writes the gzip URL;
+  status updates on mid-stream restart. ALL PASS (10 checks).
+- GOTCHAS: emsdk 6.0 toolchain = upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake
+  (NOT Platforms/); emcc.exe runs directly without emsdk_env. Web build needs -G Ninja +
+  CMAKE_TOOLCHAIN_FILE (VS generator ignores the toolchain). The %TEMP%/opencode/web_test
+  puppeteer-core was an empty skeleton — npm install puppeteer-core refreshed it. Node
+  "FATAL ERROR: Zone Allocation failed" during wasm growth = HOST memory pressure (commit
+  failure), not a browser-behavior signal. textarea.value CRLF-normalizes (HTML spec) —
+  e2e length compares must use replace(/\r\n/g,'\n'). Diagnostic that found cause 1:
+  instrumented global operator new (total/peak-live/max/count + CaptureStackBackTrace dump
+  past a threshold) in a native repro linking web/sion_web.cpp (scratch/, deleted after).
 
 ### DONE — session 10 (web channel visualizer + macOS toolchain)
 - FEATURE (user request): per-channel visualizer on the web page — every allocated chip channel (cap 26,

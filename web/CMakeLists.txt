@@ -31,9 +31,16 @@ target_link_options(sion_wasm PRIVATE
 	# dynamic import(), so only SharedArrayBuffer streaming could host WASM
 	# there (needs COOP/COEP headers); the page renders via ScriptProcessorNode.
 	"-sENVIRONMENT=web,node"
-	"-sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,HEAPF32,HEAP32"
-	"-sEXPORTED_FUNCTIONS=[_sion_web_init,_sion_web_play,_sion_web_stop,_sion_web_update,_sion_web_render,_sion_web_buffer,_sion_web_is_streaming,_sion_web_set_volume,_sion_web_last_error,_sion_web_capture_channels,_sion_web_channel_data]"
+	# HEAPU8 + _malloc/_free: the page passes MML strings through WASM heap
+	# memory (sion_engine.js play()), never through ccall's stringToUTF8OnStack:
+	# a song larger than the wasm stack would otherwise smash the stack region
+	# and trap with "memory access out of bounds".
+	"-sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,HEAPF32,HEAP32,HEAPU8"
+	"-sEXPORTED_FUNCTIONS=[_malloc,_free,_sion_web_init,_sion_web_play,_sion_web_stop,_sion_web_update,_sion_web_render,_sion_web_buffer,_sion_web_is_streaming,_sion_web_set_volume,_sion_web_last_error,_sion_web_capture_channels,_sion_web_channel_data]"
 	"-sALLOW_MEMORY_GROWTH=1"
+	# Compile-time recursion headroom for large songs (the MML string itself no
+	# longer lives on the stack; see play() in sion_engine.js).
+	"-sSTACK_SIZE=1048576"
 )
 
 # Stage the page + glue into the build dir on every build (so editing them

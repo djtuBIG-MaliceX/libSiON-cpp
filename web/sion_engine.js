@@ -58,7 +58,6 @@ class SiONEngine {
 		this.bufBase = mod.cwrap('sion_web_buffer', 'number', [])() >> 2; // Float32 element index
 		this.chanBase = mod.cwrap('sion_web_channel_data', 'number', [])() >> 2; // Int32 element index
 		this.fns = {
-			play: mod.cwrap('sion_web_play', 'number', ['string']),
 			stop: mod.cwrap('sion_web_stop', null, []),
 			update: mod.cwrap('sion_web_update', null, []),
 			render: mod.cwrap('sion_web_render', 'number', ['number']),
@@ -87,7 +86,27 @@ class SiONEngine {
 
 	play(mml) {
 		if (this.fns === null) throw new Error('engine not started');
-		this.fns.play(mml);
+		// Hand the MML over through the WASM heap: ccall's 'string' argument
+		// stackAlloc()s the whole song, and anything past the wasm stack limit
+		// (1 MB) smashes neighbouring memory — big MML files used to trap with
+		// "memory access out of bounds". Heap copies work at any size.
+		const bytes = new TextEncoder().encode(mml);
+		const ptr = this.mod._malloc(bytes.length + 1);
+		try {
+			this.mod.HEAPU8.set(bytes, ptr);
+			this.mod.HEAPU8[ptr + bytes.length] = 0;
+			this.mod.ccall('sion_web_play', 'number', ['number'], [ptr]);
+		} finally {
+			this.mod._free(ptr);
+		}
+		// Announce playback right away: starting a new song while the previous
+		// one still streams produces no state transition for _process() to
+		// notice, which used to stick the page status on "Compiling...". The
+		// page's error display still wins (it is applied after this returns).
+		if (this.fns.streaming() !== 0 && this.onStreamingChanged !== null) {
+			this.wasStreaming = true;
+			this.onStreamingChanged(true);
+		}
 		return this.fns.lastError();
 	}
 

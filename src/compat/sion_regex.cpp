@@ -12,10 +12,10 @@
 #include <pcre2.h>
 
 sion::String RegExMatch::get_string(int p_group) const {
-	if (p_group < 0 || p_group >= (int)_starts.size() || _starts[p_group] < 0) {
+	if (!_subject || p_group < 0 || p_group >= (int)_starts.size() || _starts[p_group] < 0) {
 		return std::string();
 	}
-	return _subject.substr(_starts[p_group], _ends[p_group] - _starts[p_group]);
+	return _subject->substr(_starts[p_group], _ends[p_group] - _starts[p_group]);
 }
 
 std::vector<int> RegExMatch::get_group(int p_group) const {
@@ -55,13 +55,13 @@ Ref<RegEx> RegEx::create_from_string(const std::string &p_pattern) {
 	return regex;
 }
 
-static Ref<RegExMatch> _build_match(pcre2_match_data_8 *p_match_data, const std::string &p_subject) {
+static Ref<RegExMatch> _build_match(pcre2_match_data_8 *p_match_data, const std::shared_ptr<const std::string> &p_subject) {
 	Ref<RegExMatch> match(new RegExMatch());
 
 	PCRE2_SIZE *ovector = pcre2_get_ovector_pointer_8(p_match_data);
 	uint32_t count = pcre2_get_ovector_count_8(p_match_data);
 
-	match->_subject = p_subject;
+	match->_subject = p_subject; // shared_ptr copy: refcount bump, no byte copy
 	match->_starts.resize(count);
 	match->_ends.resize(count);
 
@@ -101,7 +101,7 @@ Ref<RegExMatch> RegEx::search(const std::string &p_subject, int p_offset) const 
 
 	Ref<RegExMatch> match;
 	if (rc >= 0) {
-		match = _build_match(match_data, p_subject);
+		match = _build_match(match_data, std::make_shared<std::string>(p_subject));
 	}
 
 	pcre2_match_data_free_8(match_data);
@@ -119,6 +119,9 @@ std::vector<Ref<RegExMatch>> RegEx::search_all(const std::string &p_subject, int
 	}
 
 	pcre2_match_data_8 *match_data = pcre2_match_data_create_from_pattern_8((const pcre2_code *)_code, nullptr);
+	// One copy of the subject per call, shared by all matches (per-match copies
+	// made large MML inputs quadratic in memory).
+	auto subject = std::make_shared<std::string>(p_subject);
 
 	PCRE2_SIZE offset = (PCRE2_SIZE)p_offset;
 	const PCRE2_SIZE length = (PCRE2_SIZE)p_subject.size();
@@ -136,7 +139,7 @@ std::vector<Ref<RegExMatch>> RegEx::search_all(const std::string &p_subject, int
 			break; // No more matches.
 		}
 
-		matches.push_back(_build_match(match_data, p_subject));
+		matches.push_back(_build_match(match_data, subject));
 
 		PCRE2_SIZE *ovector = pcre2_get_ovector_pointer_8(match_data);
 		PCRE2_SIZE next = ovector[1];

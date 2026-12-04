@@ -8,6 +8,7 @@
 #ifndef SION_COMPAT_REGEX_H
 #define SION_COMPAT_REGEX_H
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -25,13 +26,18 @@ public:
 	// Populated by the matching code in sion_regex.cpp.
 	std::vector<int> _starts; // Byte offsets of group starts (-1 if unmatched).
 	std::vector<int> _ends;   // Byte offsets of group ends.
-	std::string _subject;
+	// Shared by every match produced by one search/search_all call: the subject
+	// is copied once per call, never per match. (Godot's RegExMatch shares its
+	// subject String; a deep copy per match made large MML inputs quadratic in
+	// memory — ~60k token matches x full-song copies = gigabytes.) Null until
+	// populated by the matching code.
+	std::shared_ptr<const std::string> _subject;
 	int get_group_count() const { return _starts.empty() ? 0 : static_cast<int>(_starts.size()) - 1; }
 
 	bool is_empty() const { return _starts.empty(); }
 
 	sion::String get_string(int p_group = 0) const;
-	sion::String get_subject() const { return sion::String(_subject); }
+	sion::String get_subject() const { return _subject ? sion::String(*_subject) : sion::String(); }
 
 	// Returns the {start, end} byte range of the group, or {-1, -1} if unmatched.
 	std::vector<int> get_group(int p_group = 0) const;

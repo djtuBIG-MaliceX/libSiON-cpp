@@ -113,7 +113,7 @@ body {
 					<canvas id="channel_viz" width="800" height="48"></canvas>
 					<div id="viz_legend">
 						One row per allocated chip channel (FM / PCM / SAMPLER / KS, max 26; extras ignored).
-						Lit keys = notes currently sounding on that channel � tracks routed to the same %module,%number
+						Lit keys = notes currently sounding on that channel — tracks routed to the same %module,%number
 						share a row and stack polyphonically. White tick = live pitch (follows bends, vibrato-free glide,
 						portamento slides); yellow outline = portamento/bend target; right meters: pitch bend, pan, volume.
 					</div>
@@ -150,10 +150,13 @@ function setStatus(text, isError) {
 	el.className = isError ? 'error' : '';
 }
 
-function b64encode(s) {
-	const bytes = new TextEncoder().encode(s);
+function b64encodeBytes(bytes) {
+	// Chunked binary-string building: keeps multi-MB payloads cheap.
 	let bin = '';
-	for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+	const CH = 8192;
+	for (let i = 0; i < bytes.length; i += CH) {
+		bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+	}
 	return btoa(bin);
 }
 
@@ -161,11 +164,38 @@ function b64decode(s) {
 	// The old pages used plain btoa(atob), i.e. Latin-1; accept both, UTF-8 first.
 	const bin = atob(s);
 	try {
-		const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-		return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+		return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 	} catch (e) {
 		return bin;
 	}
+}
+
+// Gzip+base64 songdata: the base64 of a gzip stream always starts with "H4s"
+// (magic bytes 1f 8b 08), so payloads are self-describing and legacy plain
+// base64 links keep working. songdataToB64 picks whichever encoding is short-
+// er — MML compresses ~5-10x, so only big songs actually switch to gzip.
+async function songdataToB64(text) {
+	const bytes = new TextEncoder().encode(text);
+	const plain = b64encodeBytes(bytes);
+	try {
+		const gz = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+		const gzB64 = b64encodeBytes(gz);
+		if (gzB64.length < plain.length) {
+			return gzB64;
+		}
+	} catch (e) {
+		// CompressionStream unavailable: plain base64 only.
+	}
+	return plain;
+}
+
+async function songdataFromB64(s) {
+	if (!s.startsWith('H4s')) {
+		return b64decode(s);
+	}
+	const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+	const buf = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+	return new TextDecoder('utf-8', { fatal: true }).decode(buf);
 }
 
 async function play(mml) {
@@ -198,13 +228,16 @@ function stop() {
 	setStatus('Stopped.');
 }
 
-window.onload = () => {
+window.onload = async () => {
 	const textarea = document.querySelector('#mml_text');
 
-	document.querySelector('#mml_form').addEventListener('submit', (e) => {
+	document.querySelector('#mml_form').addEventListener('submit', async (e) => {
 		e.preventDefault();
 		const data = textarea.value;
-		history.replaceState(null, '', location.pathname + '?songdata=' + encodeURIComponent(b64encode(data)));
+		// Whichever encoding is smaller travels in the URL: plain base64 for
+		// short songs, gzip+base64 once compression wins (big MML files would
+		// otherwise overflow what the address bar and link sharing handle).
+		history.replaceState(null, '', location.pathname + '?songdata=' + encodeURIComponent(await songdataToB64(data)));
 		play(data);
 	});
 	document.querySelector('#stop_btn').addEventListener('click', stop);
@@ -212,13 +245,14 @@ window.onload = () => {
 		engine.setVolume(parseFloat(e.target.value));
 	});
 
-	// Original ?songdata=<base64> convention (spaces travel as '+' in query strings).
+	// Original ?songdata=<base64> convention (spaces travel as '+' in query
+	// strings); gzip+base64 payloads ("H4s..." prefix) are accepted too.
 	let s = new URL(window.location.href).searchParams.get('songdata');
 	if (s != null) {
 		if (s.length > 0) {
 			s = s.replaceAll(' ', '+');
 			try {
-				textarea.value = b64decode(s);
+				textarea.value = await songdataFromB64(s);
 			} catch (e) {
 				textarea.value = default_song;
 			}
