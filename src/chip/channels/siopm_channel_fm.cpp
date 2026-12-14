@@ -850,7 +850,7 @@ void SiOPMChannelFM::_process_operator1_lfo_on(int p_length) {
 			int t = ((ope0->get_phase() + (in_pipe->value << _input_level)) & SiOPMRefTable::PHASE_FILTER) >> ope0->get_wave_fixed_bits();
 
 			int log_idx = ope0->get_wave_value(t);
-			log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift());
+			log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift_raw());
 			output = _table->log_table[log_idx];
 
 			ope0->get_feed_pipe()->get()->value = output;
@@ -896,7 +896,7 @@ void SiOPMChannelFM::_process_operator2(int p_length) {
 				int t = ((ope0->get_phase() + (in_pipe->value << _input_level)) & SiOPMRefTable::PHASE_FILTER) >> ope0->get_wave_fixed_bits();
 
 				int log_idx = ope0->get_wave_value(t);
-				log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift());
+				log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift_raw());
 				int output = _table->log_table[log_idx];
 
 				ope0->get_feed_pipe()->get()->value = output;
@@ -915,7 +915,7 @@ void SiOPMChannelFM::_process_operator2(int p_length) {
 				int t = ((ope1->get_phase() + (ope1->get_in_pipe()->get()->value << ope1->get_fm_shift())) & SiOPMRefTable::PHASE_FILTER) >> ope1->get_wave_fixed_bits();
 
 				int log_idx = ope1->get_wave_value(t);
-				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope1->get_amplitude_modulation_shift());
+				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope1->get_amplitude_modulation_shift_raw());
 				int output = _table->log_table[log_idx];
 
 				ope1->get_feed_pipe()->get()->value = output;
@@ -965,7 +965,7 @@ void SiOPMChannelFM::_process_operator3(int p_length) {
 				int t = ((ope0->get_phase() + (in_pipe->value << _input_level)) & SiOPMRefTable::PHASE_FILTER) >> ope0->get_wave_fixed_bits();
 
 				int log_idx = ope0->get_wave_value(t);
-				log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift());
+				log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift_raw());
 				int output = _table->log_table[log_idx];
 
 				ope0->get_feed_pipe()->get()->value = output;
@@ -984,7 +984,7 @@ void SiOPMChannelFM::_process_operator3(int p_length) {
 				int t = ((ope1->get_phase() + (ope1->get_in_pipe()->get()->value << ope1->get_fm_shift())) & SiOPMRefTable::PHASE_FILTER) >> ope1->get_wave_fixed_bits();
 
 				int log_idx = ope1->get_wave_value(t);
-				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope1->get_amplitude_modulation_shift());
+				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope1->get_amplitude_modulation_shift_raw());
 				int output = _table->log_table[log_idx];
 
 				ope1->get_feed_pipe()->get()->value = output;
@@ -1003,7 +1003,7 @@ void SiOPMChannelFM::_process_operator3(int p_length) {
 				int t = ((ope2->get_phase() + (ope2->get_in_pipe()->get()->value << ope2->get_fm_shift())) & SiOPMRefTable::PHASE_FILTER) >> ope2->get_wave_fixed_bits();
 
 				int log_idx = ope2->get_wave_value(t);
-				log_idx += ope2->get_eg_output() + (_amplitude_modulation_output_level >> ope2->get_amplitude_modulation_shift());
+				log_idx += ope2->get_eg_output() + (_amplitude_modulation_output_level >> ope2->get_amplitude_modulation_shift_raw());
 				int output = _table->log_table[log_idx];
 
 				ope2->get_feed_pipe()->get()->value = output;
@@ -1055,7 +1055,7 @@ void SiOPMChannelFM::_process_operator4(int p_length) {
 				int t = ((ope0->get_phase() + (in_pipe->value << _input_level)) & SiOPMRefTable::PHASE_FILTER) >> ope0->get_wave_fixed_bits();
 
 				int log_idx = ope0->get_wave_value(t);
-				log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift());
+				log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift_raw());
 				int output = _table->log_table[log_idx];
 
 				ope0->get_feed_pipe()->get()->value = output;
@@ -1074,7 +1074,7 @@ void SiOPMChannelFM::_process_operator4(int p_length) {
 				int t = ((ope1->get_phase() + (ope1->get_in_pipe()->get()->value << ope1->get_fm_shift())) & SiOPMRefTable::PHASE_FILTER) >> ope1->get_wave_fixed_bits();
 
 				int log_idx = ope1->get_wave_value(t);
-				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope1->get_amplitude_modulation_shift());
+				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope1->get_amplitude_modulation_shift_raw());
 				int output = _table->log_table[log_idx];
 
 				ope1->get_feed_pipe()->get()->value = output;
@@ -1093,7 +1093,7 @@ void SiOPMChannelFM::_process_operator4(int p_length) {
 				int t = ((ope2->get_phase() + (ope2->get_in_pipe()->get()->value << ope2->get_fm_shift())) & SiOPMRefTable::PHASE_FILTER) >> ope2->get_wave_fixed_bits();
 
 				int log_idx = ope2->get_wave_value(t);
-				log_idx += ope2->get_eg_output() + (_amplitude_modulation_output_level >> ope2->get_amplitude_modulation_shift());
+				log_idx += ope2->get_eg_output() + (_amplitude_modulation_output_level >> ope2->get_amplitude_modulation_shift_raw());
 				int output = _table->log_table[log_idx];
 
 				ope2->get_feed_pipe()->get()->value = output;
@@ -1112,7 +1112,7 @@ void SiOPMChannelFM::_process_operator4(int p_length) {
 				int t = ((ope3->get_phase() + (ope3->get_in_pipe()->get()->value << ope3->get_fm_shift())) & SiOPMRefTable::PHASE_FILTER) >> ope3->get_wave_fixed_bits();
 
 				int log_idx = ope3->get_wave_value(t);
-				log_idx += ope3->get_eg_output() + (_amplitude_modulation_output_level >> ope3->get_amplitude_modulation_shift());
+				log_idx += ope3->get_eg_output() + (_amplitude_modulation_output_level >> ope3->get_amplitude_modulation_shift_raw());
 				int output = _table->log_table[log_idx];
 
 				ope3->get_feed_pipe()->get()->value = output;
@@ -1236,7 +1236,7 @@ void SiOPMChannelFM::_process_pcm_lfo_on(int p_length) {
 			}
 
 			int log_idx = ope0->get_wave_value(t);
-			log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level>>ope0->get_amplitude_modulation_shift());
+			log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level>>ope0->get_amplitude_modulation_shift_raw());
 			output = _table->log_table[log_idx];
 
 			ope0->get_feed_pipe()->get()->value = output;
@@ -1283,7 +1283,7 @@ void SiOPMChannelFM::_process_analog_like(int p_length) {
 				int t = ((ope0->get_phase() + (in_pipe->value << _input_level)) & SiOPMRefTable::PHASE_FILTER) >> ope0->get_wave_fixed_bits();
 
 				int log_idx = ope0->get_wave_value(t);
-				log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift());
+				log_idx += ope0->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift_raw());
 				output0 = _table->log_table[log_idx];
 			}
 
@@ -1293,7 +1293,7 @@ void SiOPMChannelFM::_process_analog_like(int p_length) {
 				int t = (ope1->get_phase() & SiOPMRefTable::PHASE_FILTER) >> ope1->get_wave_fixed_bits();
 
 				int log_idx = ope1->get_wave_value(t);
-				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift());
+				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift_raw());
 				output1 = _table->log_table[log_idx];
 			}
 
@@ -1349,7 +1349,7 @@ void SiOPMChannelFM::_process_ring(int p_length) {
 				int t = (ope1->get_phase() & SiOPMRefTable::PHASE_FILTER) >> ope1->get_wave_fixed_bits();
 
 				log_idx += ope1->get_wave_value(t);
-				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift());
+				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift_raw());
 				output = _table->log_table[log_idx];
 			}
 
@@ -1406,7 +1406,7 @@ void SiOPMChannelFM::_process_sync(int p_length) {
 				int t = (ope1->get_phase() & SiOPMRefTable::PHASE_FILTER) >> ope1->get_wave_fixed_bits();
 
 				int log_idx = ope1->get_wave_value(t);
-				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift());
+				log_idx += ope1->get_eg_output() + (_amplitude_modulation_output_level >> ope0->get_amplitude_modulation_shift_raw());
 				output = _table->log_table[log_idx];
 			}
 

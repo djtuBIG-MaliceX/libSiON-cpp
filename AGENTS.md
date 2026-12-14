@@ -125,9 +125,34 @@ string, regex, audio, callable, random, time + likely/unlikely macros + `using :
   SinglyLinkedList<int/double>::initialize_pool/finalize_pool (+ SiOPMChannelFM::finalize_pool).
   Smoke test currently calls initialize_pool by hand.)
 
-## Status: Phases 1-4 COMPLETE incl. goldens + Godot glue removed. ctest 4/4 green. Web visualizer DONE (session 10). Big-MML web fix + gzip songdata DONE (session 11).
+## Status: Phases 1-4 COMPLETE incl. goldens + Godot glue removed. ctest 4/4 green. Web visualizer DONE (session 10). Big-MML web fix + gzip songdata DONE (session 11). FM AMS/LFO parity fix (session 12).
 Build: 0 errors/warnings. `ctest --test-dir build -C Debug` → 4/4 Passed (~7s).
 Full dev configure: `cmake -S . -B build -DLIBSION_BUILD_TESTS=ON -DLIBSION_BUILD_CLI=ON`.
+
+### DONE — session 12 (FM AMS↔LFO parity fix — user-reported @26 strings)
+- USER SYMPTOM: instrument @26 (user FM voice in "Twin Memories / Pop'nツインビー") played
+  wrong in libSiON-cpp AND the Rust sibling (D:/Projects/Rust/libSiON-rs); Re-SiON (AS3-
+  faithful) plays it right; user suspected LFO settings. ROOT CAUSE: the FM/PCM process
+  loops computed the amplitude-modulation offset from the PUBLIC AMS value
+  (`_am_out >> op->get_amplitude_modulation_shift()`, 0..3). The original AS3 reads the
+  INTERNAL shift field (`_am_out >> ope._ams`: 16 when AMS=0, else 3-AMS). Sensitivity was
+  inverted: AMS=0 operators got FULL AM instead of ~none, AMS=3 got 1/8 instead of full.
+  @26 sets AMS=3 on OP1 and AMS=0 on OP2/3, and its init sequence `ma32` enables a static
+  AM depth — so carriers were tremoloed to near-silence where the original barely
+  modulates. NOT a parser bug: `#@26{...}` parses byte-identically to AS3 Translator
+  (alg/fb/fbc + 15 params/op incl. float `mul`), and no-LFO renders match Re-SiON.
+- FIX (C++): new `SiOPMOperator::get_amplitude_modulation_shift_raw()` (returns the
+  internal field; `get_amplitude_modulation_shift()` keeps the public 0..3 contract used by
+  params/serialization) + all 15 `_am_out >> ...` sites in siopm_channel_fm.cpp and 3 in
+  siopm_channel_pcm.cpp switched to it. KS has no AM term (pitch-only LFO) — untouched.
+- SIBLING PORT: libSiON-rs made the same change (channel_fm.rs, channel_pcm.rs: raw
+  `amplitude_modulation_shift` field instead of the public getter).
+- VERIFIED: ctest 4/4 (voices 654/654 byte-identical — presets don't exercise LFO AM);
+  Rust `cargo test --release` 112/112. Minimal @26+LFO MML vs Re-SiON: env corr 0.989,
+  peak 0.2142 vs 0.2143 (pre-fix: env corr 0.744, peak 0.152, decaying to ~0). Full song
+  0-40 s vs Re-SiON: per-second RMS within ~1-3% everywhere and chroma cos ≈0.99 (pre-fix
+  @26 regions ran +10-20% louder). Web build not rebuilt here — rebuild build_web and
+  redeploy after this change.
 
 ### DONE — session 11 (big-MML web crash fix + gzip songdata URLs)
 - USER SYMPTOM: browser F12 "Uncaught RuntimeError: memory access out of bounds" in
